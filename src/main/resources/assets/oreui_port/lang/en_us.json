@@ -2,5 +2,8 @@
   "oreui_port.stat.health": "Health",
   "oreui_port.stat.food": "Food",
   "oreui_port.stat.armor": "Armor",
-  "oreui_port.stat.level": "Level"
+  "oreui_port.stat.level": "Level",
+  "oreui_port.tooltip.options": "Options",
+  "oreui_port.tooltip.collapse": "Hide stats",
+  "oreui_port.tooltip.expand": "Show stats"
 }

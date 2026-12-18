@@ -4,9 +4,11 @@ import io.github.kintil555.oreui.core.Facet;
 import io.github.kintil555.oreui.core.Facets;
 import io.github.kintil555.oreui.core.Node;
 import io.github.kintil555.oreui.core.Scheduler;
+import io.github.kintil555.oreui.core.Style;
 import io.github.kintil555.oreui.core.UiRoot;
 import io.github.kintil555.oreui.core.WritableFacet;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -25,6 +27,9 @@ public class OreInventoryScreen extends InventoryScreen {
 	private static final int CARD_GAP = 4;
 	private static final int BAR_HEIGHT = 7;
 
+	/** Remembered for the session, like a collapsed section in Ore UI. */
+	private static boolean statsExpanded = true;
+
 	private final Player owner;
 	private final WritableFacet<Integer> health = Facets.create(0);
 	private final WritableFacet<Integer> maxHealth = Facets.create(20);
@@ -32,6 +37,7 @@ public class OreInventoryScreen extends InventoryScreen {
 	private final WritableFacet<Integer> armor = Facets.create(0);
 	private final WritableFacet<Integer> level = Facets.create(0);
 	private final WritableFacet<Integer> xpPercent = Facets.create(0);
+	private final WritableFacet<Boolean> expanded = Facets.create(statsExpanded);
 	private final UiRoot statsCard;
 	private boolean cardVisible;
 
@@ -39,6 +45,7 @@ public class OreInventoryScreen extends InventoryScreen {
 		super(player);
 		this.owner = player;
 		this.statsCard = new UiRoot(buildStatsCard());
+		this.statsCard.setClickSound(() -> AbstractWidget.playButtonClickSound(this.minecraft.getSoundManager()));
 		updateStats();
 	}
 
@@ -51,23 +58,33 @@ public class OreInventoryScreen extends InventoryScreen {
 		Facet<Integer> healthPercent = Facets.combine(health, maxHealth, (h, m) -> m <= 0 ? 0 : h * 100 / m);
 		Facet<String> foodText = food.map(v -> v + "/20");
 		Facet<Integer> foodPercent = food.map(v -> v * 5);
+		Node header = Node.box().style(s -> s.row().gap(4).align(Style.Align.CENTER)).add(
+			Node.button(Node.text(expanded.map(open -> open ? "v" : ">")).color(OreTheme.TEXT), OreTheme.PANEL_HI, this::toggleStats)
+				.style(s -> s.width(20))
+				.tooltip(expanded.map(open -> tr(open ? "oreui_port.tooltip.collapse" : "oreui_port.tooltip.expand"))),
+			Node.icon(healthPercent.map(p -> p >= 50 ? "status-good" : "status-bad")).tooltip(healthText),
+			Node.spacer(),
+			Node.button(Node.icon("settings"), OreTheme.PANEL_HI, this::openOptions)
+				.tooltip(tr("oreui_port.tooltip.options")));
+		Node body = Node.box().style(s -> s.column().gap(3)).visible(expanded).add(
+			Node.text(owner.getName().getString()).color(OreTheme.TEXT),
+			row(tr("oreui_port.stat.health"), healthText),
+			bar(healthPercent, OreTheme.RED),
+			row(tr("oreui_port.stat.food"), foodText),
+			bar(foodPercent, OreTheme.ORANGE),
+			row(tr("oreui_port.stat.armor"), armor.map(String::valueOf)),
+			row(tr("oreui_port.stat.level"), level.map(String::valueOf)),
+			bar(xpPercent, OreTheme.GREEN));
 		return Node.box()
-			.style(s -> s.column().padding(6).gap(3).width(CARD_WIDTH).bevel(true))
+			.style(s -> s.column().padding(6).gap(4).width(CARD_WIDTH).bevel(true))
 			.background(OreTheme.PANEL)
 			.border(OreTheme.BORDER)
-			.add(
-				Node.box().style(s -> s.row()).add(
-					Node.icon(healthPercent.map(p -> p >= 50 ? "status-good" : "status-bad")),
-					Node.spacer(),
-					Node.button(Node.icon("settings"), OreTheme.PANEL_HI, this::openOptions)),
-				Node.text(owner.getName().getString()).color(OreTheme.TEXT),
-				row(tr("oreui_port.stat.health"), healthText),
-				bar(healthPercent, OreTheme.RED),
-				row(tr("oreui_port.stat.food"), foodText),
-				bar(foodPercent, OreTheme.ORANGE),
-				row(tr("oreui_port.stat.armor"), armor.map(String::valueOf)),
-				row(tr("oreui_port.stat.level"), level.map(String::valueOf)),
-				bar(xpPercent, OreTheme.GREEN));
+			.add(header, body);
+	}
+
+	private void toggleStats() {
+		expanded.update(open -> !open);
+		statsExpanded = expanded.get();
 	}
 
 	private void openOptions() {
@@ -76,10 +93,27 @@ public class OreInventoryScreen extends InventoryScreen {
 
 	@Override
 	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
-		if (cardVisible && statsCard.click((int) event.x(), (int) event.y())) {
+		if (cardVisible && event.button() == 0 && statsCard.mouseDown((int) event.x(), (int) event.y())) {
 			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseReleased(final MouseButtonEvent event) {
+		if (event.button() == 0 && statsCard.mouseUp((int) event.x(), (int) event.y())) {
+			return true;
+		}
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public void extractRenderState(final GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
+		if (cardVisible) {
+			graphics.nextStratum();
+			statsCard.paintOverlay(new VanillaCanvas(graphics, this.font));
+		}
 	}
 
 	private static Node row(String label, Facet<String> value) {
@@ -133,6 +167,7 @@ public class OreInventoryScreen extends InventoryScreen {
 		cardVisible = this.leftPos + this.imageWidth + CARD_GAP + CARD_WIDTH <= this.width;
 		if (cardVisible) {
 			statsCard.setPointer(graphics.mouseX(), graphics.mouseY());
+			statsCard.setBounds(this.width, this.height);
 			statsCard.paint(new VanillaCanvas(graphics, this.font), this.leftPos + this.imageWidth + CARD_GAP, this.topPos);
 		}
 	}

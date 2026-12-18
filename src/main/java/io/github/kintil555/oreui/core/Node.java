@@ -23,6 +23,9 @@ public final class Node {
 	public static final int ICON_SIZE = 16;
 
 	Runnable onClick;
+	Facet<Boolean> visible;
+	Facet<String> tooltip;
+	float hover;
 
 	// Computed by UiRoot.
 	int x, y, w, h;
@@ -94,6 +97,13 @@ public final class Node {
 		children.addAll(List.of(nodes));
 		return this;
 	}
+
+	/** Hidden nodes take no space, are not painted and cannot be hit. */
+	public Node visible(Facet<Boolean> value) { this.visible = value; return this; }
+
+	/** Text shown in a tooltip after the pointer rests on this node. */
+	public Node tooltip(String value) { return tooltip(Facets.constant(value)); }
+	public Node tooltip(Facet<String> value) { this.tooltip = value; return this; }
 
 	public Node color(int argb) { return color(Facets.constant(argb)); }
 	public Node color(Facet<Integer> value) { this.color = value; return this; }

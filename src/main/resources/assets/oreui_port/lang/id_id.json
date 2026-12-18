@@ -2,5 +2,8 @@
   "oreui_port.stat.health": "Nyawa",
   "oreui_port.stat.food": "Lapar",
   "oreui_port.stat.armor": "Armor",
-  "oreui_port.stat.level": "Level"
+  "oreui_port.stat.level": "Level",
+  "oreui_port.tooltip.options": "Pengaturan",
+  "oreui_port.tooltip.collapse": "Sembunyikan statistik",
+  "oreui_port.tooltip.expand": "Tampilkan statistik"
 }

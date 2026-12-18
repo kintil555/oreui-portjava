@@ -2,27 +2,55 @@ package io.github.kintil555.oreui.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
-/** Owns a node tree: keeps layout in sync with facet changes and paints it onto a {@link Canvas}. */
+/**
+ * Owns a node tree: keeps layout in sync with facet changes, animates hover, tracks press state,
+ * routes clicks, and paints the tree plus a tooltip overlay onto a {@link Canvas}.
+ */
 public final class UiRoot implements AutoCloseable {
 	private static final int DEFAULT_BAR_HEIGHT = 6;
+	private static final float HOVER_MILLIS = 120.0F;
+	private static final long TOOLTIP_DELAY_NANOS = 300_000_000L;
+	private static final long MAX_FRAME_NANOS = 100_000_000L;
+
+	private static final int TOOLTIP_BG = 0xFF1E1E1F;
+	private static final int TOOLTIP_BORDER = 0xFF5A5B5C;
+	private static final int TOOLTIP_TEXT = 0xFFFFFFFF;
 
 	private final Node root;
+	private final LongSupplier clock;
 	private final List<Subscription> subscriptions = new ArrayList<>();
 	private boolean layoutDirty = true;
 	private int lastX = Integer.MIN_VALUE;
 	private int lastY = Integer.MIN_VALUE;
 	private int pointerX = Integer.MIN_VALUE;
 	private int pointerY = Integer.MIN_VALUE;
+	private int boundsW;
+	private int boundsH;
+	private Runnable clickSound = () -> {};
+	private Node pressed;
+	private Node tooltipNode;
+	private long tooltipSince;
+	private long lastFrame;
 
 	public UiRoot(Node root) {
+		this(root, System::nanoTime);
+	}
+
+	/** @param clock monotonic time in nanoseconds; injectable for tests */
+	public UiRoot(Node root, LongSupplier clock) {
 		this.root = root;
+		this.clock = clock;
 		mount(root);
 	}
 
 	private void mount(Node node) {
 		if (node.kind == Node.Kind.TEXT || node.kind == Node.Kind.ICON) {
 			subscriptions.add(node.text.observe(value -> layoutDirty = true));
+		}
+		if (node.visible != null) {
+			subscriptions.add(node.visible.observe(value -> layoutDirty = true));
 		}
 		// Keep every property facet active so derived facets stay subscribed while the tree is alive.
 		subscriptions.add(node.color.observe(value -> {}));
@@ -33,6 +61,9 @@ public final class UiRoot implements AutoCloseable {
 		if (node.border != null) {
 			subscriptions.add(node.border.observe(value -> {}));
 		}
+		if (node.tooltip != null) {
+			subscriptions.add(node.tooltip.observe(value -> {}));
+		}
 		for (Node child : node.children) {
 			mount(child);
 		}
@@ -42,38 +73,77 @@ public final class UiRoot implements AutoCloseable {
 		return root;
 	}
 
-	/** Sets the pointer position used for hover highlighting (call before {@link #paint}). */
+	// ---- input ----
+
+	/** Pointer position, used for hover, tooltips and the hover animation. Call before {@link #paint}. */
 	public void setPointer(int x, int y) {
 		this.pointerX = x;
 		this.pointerY = y;
 	}
 
-	/** Runs the action of the topmost clickable node under (x, y). Returns whether one was hit. */
-	public boolean click(int x, int y) {
-		Node hit = hitTest(root, x, y);
-		if (hit == null) {
+	/** Screen size, used to keep tooltips on screen. */
+	public void setBounds(int width, int height) {
+		this.boundsW = width;
+		this.boundsH = height;
+	}
+
+	/** Called when a button action fires, e.g. to play the UI click sound. */
+	public void setClickSound(Runnable sound) {
+		this.clickSound = sound;
+	}
+
+	/** Starts a press on the topmost clickable node under (x, y). Returns whether one was hit. */
+	public boolean mouseDown(int x, int y) {
+		pressed = hitTest(root, x, y, true);
+		return pressed != null;
+	}
+
+	/**
+	 * Ends a press. The action fires only when released over the node that was pressed (so dragging
+	 * away cancels it). Returns whether a press was in progress, i.e. whether the event is consumed.
+	 */
+	public boolean mouseUp(int x, int y) {
+		Node node = pressed;
+		pressed = null;
+		if (node == null) {
 			return false;
 		}
-		hit.onClick.run();
+		if (hitTest(root, x, y, true) == node) {
+			clickSound.run();
+			node.onClick.run();
+		}
 		return true;
+	}
+
+	/** Press and release at the same point. */
+	public boolean click(int x, int y) {
+		return mouseDown(x, y) && mouseUp(x, y);
+	}
+
+	private static boolean isVisible(Node node) {
+		return node.visible == null || !node.visible.hasValue() || node.visible.get();
 	}
 
 	private static boolean contains(Node node, int x, int y) {
 		return x >= node.x && y >= node.y && x < node.x + node.w && y < node.y + node.h;
 	}
 
-	private static Node hitTest(Node node, int x, int y) {
-		if (!contains(node, x, y)) {
+	/** Topmost visible node under (x, y); with {@code clickable} only nodes that have an action. */
+	private static Node hitTest(Node node, int x, int y, boolean clickable) {
+		if (!isVisible(node) || !contains(node, x, y)) {
 			return null;
 		}
 		for (int i = node.children.size() - 1; i >= 0; i--) {
-			Node hit = hitTest(node.children.get(i), x, y);
+			Node hit = hitTest(node.children.get(i), x, y, clickable);
 			if (hit != null) {
 				return hit;
 			}
 		}
-		return node.onClick != null ? node : null;
+		boolean match = clickable ? node.onClick != null : node.tooltip != null;
+		return match ? node : null;
 	}
+
+	// ---- painting ----
 
 	/** Lays out (when needed) with the root's top-left at (x, y), using its preferred size, and paints. */
 	public void paint(Canvas canvas, int x, int y) {
@@ -84,7 +154,38 @@ public final class UiRoot implements AutoCloseable {
 			lastX = x;
 			lastY = y;
 		}
-		draw(root, canvas);
+		long now = clock.getAsLong();
+		float dtMillis = lastFrame == 0 ? 0 : Math.min(now - lastFrame, MAX_FRAME_NANOS) / 1_000_000.0F;
+		lastFrame = now;
+		Node tip = hitTest(root, pointerX, pointerY, false);
+		if (tip != tooltipNode) {
+			tooltipNode = tip;
+			tooltipSince = now;
+		}
+		draw(root, canvas, dtMillis);
+	}
+
+	/** Paints the tooltip, if any. Call after everything else that should sit below it. */
+	public void paintOverlay(Canvas canvas) {
+		if (tooltipNode == null || !isVisible(tooltipNode) || clock.getAsLong() - tooltipSince < TOOLTIP_DELAY_NANOS) {
+			return;
+		}
+		String text = tooltipNode.tooltip.get();
+		int w = canvas.textWidth(text) + 8;
+		int h = canvas.lineHeight() + 8;
+		int x = pointerX + 12;
+		int y = pointerY - 12;
+		if (boundsW > 0 && x + w > boundsW) {
+			x = pointerX - 12 - w;
+		}
+		if (boundsH > 0) {
+			y = Math.min(y, boundsH - h);
+		}
+		x = Math.max(0, x);
+		y = Math.max(0, y);
+		canvas.fill(x, y, x + w, y + h, TOOLTIP_BORDER);
+		canvas.fill(x + 1, y + 1, x + w - 1, y + h - 1, TOOLTIP_BG);
+		canvas.text(text, x + 4, y + 4, TOOLTIP_TEXT, false);
 	}
 
 	public int preferredWidth(Canvas canvas) {
@@ -96,8 +197,6 @@ public final class UiRoot implements AutoCloseable {
 		measure(root, canvas);
 		return root.prefH;
 	}
-
-	// ---- layout ----
 
 	private static boolean isRow(Node node) {
 		return node.style.direction == Style.Direction.ROW;
@@ -122,14 +221,19 @@ public final class UiRoot implements AutoCloseable {
 			default -> {
 				int main = 0;
 				int cross = 0;
+				int shown = 0;
 				boolean row = isRow(node);
 				for (Node child : node.children) {
+					if (!isVisible(child)) {
+						continue;
+					}
 					measure(child, canvas);
+					shown++;
 					main += row ? child.prefW : child.prefH;
 					cross = Math.max(cross, row ? child.prefH : child.prefW);
 				}
-				if (!node.children.isEmpty()) {
-					main += node.style.gap * (node.children.size() - 1);
+				if (shown > 0) {
+					main += node.style.gap * (shown - 1);
 				}
 				w = (row ? main : cross) + node.style.padLeft + node.style.padRight;
 				h = (row ? cross : main) + node.style.padTop + node.style.padBottom;
@@ -144,7 +248,7 @@ public final class UiRoot implements AutoCloseable {
 		node.y = y;
 		node.w = w;
 		node.h = h;
-		if (node.kind != Node.Kind.BOX || node.children.isEmpty()) {
+		if (node.kind != Node.Kind.BOX) {
 			return;
 		}
 		Style s = node.style;
@@ -156,18 +260,29 @@ public final class UiRoot implements AutoCloseable {
 		int mainSize = row ? innerW : innerH;
 		int crossSize = row ? innerH : innerW;
 
-		int used = s.gap * (node.children.size() - 1);
+		int shown = 0;
+		int used = 0;
 		int totalGrow = 0;
 		for (Node child : node.children) {
+			if (!isVisible(child)) {
+				continue;
+			}
+			shown++;
 			used += row ? child.prefW : child.prefH;
 			totalGrow += child.style.grow;
 		}
-		int free = Math.max(0, mainSize - used);
-		int freeLeft = free;
+		if (shown == 0) {
+			return;
+		}
+		used += s.gap * (shown - 1);
+		int freeLeft = Math.max(0, mainSize - used);
 		int growLeft = totalGrow;
 
 		int cursor = row ? innerX : innerY;
 		for (Node child : node.children) {
+			if (!isVisible(child)) {
+				continue;
+			}
 			int childMain = row ? child.prefW : child.prefH;
 			if (child.style.grow > 0 && growLeft > 0) {
 				int extra = freeLeft * child.style.grow / growLeft;
@@ -191,17 +306,21 @@ public final class UiRoot implements AutoCloseable {
 		}
 	}
 
-	// ---- painting ----
-
-	private void draw(Node node, Canvas canvas) {
+	private void draw(Node node, Canvas canvas, float dtMillis) {
+		if (!isVisible(node)) {
+			return;
+		}
 		int x0 = node.x;
 		int y0 = node.y;
 		int x1 = x0 + node.w;
 		int y1 = y0 + node.h;
 		if (node.background != null) {
 			int bg = node.background.get();
-			if (node.onClick != null && contains(node, pointerX, pointerY)) {
-				bg = Colors.scale(bg, 1.3F);
+			if (node.onClick != null) {
+				boolean target = node == pressed || contains(node, pointerX, pointerY);
+				float step = dtMillis / HOVER_MILLIS;
+				node.hover = Math.max(0.0F, Math.min(1.0F, node.hover + (target ? step : -step)));
+				bg = Colors.scale(bg, node == pressed ? 0.75F : 1.0F + 0.3F * node.hover);
 			}
 			canvas.fill(x0, y0, x1, y1, bg);
 			if (node.style.bevel) {
@@ -227,7 +346,7 @@ public final class UiRoot implements AutoCloseable {
 			}
 			default -> {
 				for (Node child : node.children) {
-					draw(child, canvas);
+					draw(child, canvas, dtMillis);
 				}
 			}
 		}
@@ -239,5 +358,7 @@ public final class UiRoot implements AutoCloseable {
 			subscription.unsubscribe();
 		}
 		subscriptions.clear();
+		pressed = null;
+		tooltipNode = null;
 	}
 }
