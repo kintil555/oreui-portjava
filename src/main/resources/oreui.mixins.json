@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.kintil555.oreui.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["GuiMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

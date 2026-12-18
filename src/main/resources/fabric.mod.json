@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "oreui_port",
+  "version": "${version}",
+  "name": "Ore UI Port",
+  "description": "Brings Bedrock's Ore UI look to the Java inventory. Ports Ore UI's Facet reactive model to Java and renders natively, with no embedded browser.",
+  "authors": ["kintil555"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.kintil555.oreui.OreUiClient"]
+  },
+  "mixins": ["oreui.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~26.4",
+    "java": ">=25"
+  }
+}

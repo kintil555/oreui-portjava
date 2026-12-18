@@ -1,0 +1,49 @@
+# Ore UI Port (Java Edition, Fabric, Minecraft 26.4)
+
+Brings the look of Bedrock's Ore UI to the Java Edition survival inventory, with no embedded
+browser (no Chromium, no JavaScript engine).
+
+## What is ported
+
+The [Mojang/ore-ui](https://github.com/Mojang/ore-ui) repository contains the **React Facet**
+libraries only: an observable state model and a custom React renderer. It does not contain
+Bedrock's menus, textures or theme. This mod therefore ports the architecture and recreates the
+visual style natively:
+
+| Ore UI / React Facet | This mod |
+| --- | --- |
+| `Facet`, `createFacet`, `useFacetMap`, combine | `core.Facet`, `Facets.create/map/combine` |
+| Batching scheduler (no glitchy intermediate values) | `core.Scheduler` |
+| Elements with style props bound to facets | `core.Node` and `core.Style` (flexbox subset) |
+| Gameface DOM rendering | `core.UiRoot` painting through `core.Canvas` |
+| Ore UI dark theme | `client.OreTheme` |
+
+`core` has no Minecraft dependency and is covered by `./gradlew coreTest`.
+
+## Features
+
+- Survival inventory redrawn in the Ore UI style (panel, inset slots, portrait well).
+- Facet-driven stats card (health, food, armor, level, bars) laid out by the port's layout engine.
+- Vanilla logic is untouched: the screen subclasses `InventoryScreen`, so slots, recipe book,
+  shift-click and effects behave exactly as in vanilla.
+
+Not covered yet: creative inventory, other container screens, Bedrock textures and sounds.
+Disable at launch with `-Doreui.enabled=false`.
+
+## Build
+
+JDK 25 and Gradle (run `gradle wrapper` once to generate the wrapper).
+Check `gradle.properties` against https://fabricmc.net/develop for the current Loom and Loader versions.
+
+    ./gradlew build        # also runs coreTest
+    ./gradlew runClient
+
+## Reading the game code
+
+    scripts/decompile.sh   # downloads the 26.4 jar, decompiles the GUI packages with Vineflower into ./decompiled
+
+Decompiled output is Mojang code and is git-ignored.
+
+## License
+
+MIT. See `NOTICE` for the Ore UI attribution.

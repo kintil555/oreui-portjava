@@ -1,0 +1,51 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+	inputs.property 'version', project.version
+	filesMatching('fabric.mod.json') {
+		expand 'version': inputs.properties.version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 25
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	from('LICENSE') {
+		rename { "${it}_${project.base.archivesName.get()}" }
+	}
+}
+
+// Engine-independent tests for the Facet port and the layout engine (no Minecraft needed).
+tasks.register('coreTest', JavaExec) {
+	group = 'verification'
+	description = 'Runs the dependency-free Facet and layout self-tests.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'io.github.kintil555.oreui.core.CoreSelfTest'
+	jvmArgs '-ea'
+}
+
+tasks.named('check') {
+	dependsOn 'coreTest'
+}
