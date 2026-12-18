@@ -46,6 +46,11 @@ tasks.register('coreTest', JavaExec) {
 	jvmArgs '-ea'
 }
 
+// CoreSelfTest is a plain main() runner (see coreTest), not JUnit; avoid failing on "no tests discovered".
+tasks.named('test') {
+	failOnNoDiscoveredTests = false
+}
+
 tasks.named('check') {
 	dependsOn 'coreTest'
 }
