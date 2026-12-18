@@ -11,6 +11,6 @@ public final class OreUiClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		LOGGER.info("Ore UI port loaded (inventory replacement {})", OreUiConfig.enabled() ? "enabled" : "disabled");
+		LOGGER.info("Ore UI port loaded (menu restyle {})", OreUiConfig.enabled() ? "enabled" : "disabled");
 	}
 }
