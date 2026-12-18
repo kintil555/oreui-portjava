@@ -28,7 +28,7 @@ visual style natively:
   button (drag off to cancel), vanilla click sound, tooltips after a short delay (kept on screen,
   drawn above everything), and a collapsible stats section whose state is remembered per session.
 - Icons from the [Ore UI Icon Pack](https://github.com/ninsent/Ore-UI-theme-pack) (MIT): a health status icon that switches with a facet, and a settings button that opens Options. Icons are 16x16 PNGs in `assets/oreui_port/textures/gui/icons/`; add more by dropping a file there and using `Node.icon("name")`.
-- Global restyle via mixins: all vanilla buttons and option sliders (title screen, Options, pause, etc.) use Ore UI fills, menu backgrounds become a solid Ore panel, and the title panorama is dimmed.
+- Global Ore UI restyle via mixins, using the `OreStyle` renderer ported from the Vlown Ore UI screens: raised buttons with a lip (green primary for Done), Ore sliders, a light title bar over a dark window on titled screens (Options and sub-screens), sunken list wells, thin separators, and a dimmed title panorama.
 - Vanilla logic is untouched: the screen subclasses `InventoryScreen`, so slots, recipe book,
   shift-click and effects behave exactly as in vanilla.
 

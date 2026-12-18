@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "io.github.kintil555.oreui.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["AbstractButtonMixin", "AbstractSliderButtonMixin", "GuiMixin", "ScreenMixin"],
+  "client": ["AbstractButtonMixin", "AbstractSelectionListMixin", "AbstractSliderButtonMixin", "GuiMixin", "HeaderAndFooterLayoutMixin", "ScreenMixin"],
   "injectors": { "defaultRequire": 1 }
 }
