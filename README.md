@@ -36,7 +36,7 @@ Disable at launch with `-Doreui.enabled=false`.
 
 ## Build
 
-JDK 25 and Gradle (run `gradle wrapper` once to generate the wrapper).
+JDK 25. The Gradle wrapper is included. Every push is built by GitHub Actions; tagging `vX.Y.Z` publishes the jar as a Release.
 Check `gradle.properties` against https://fabricmc.net/develop for the current Loom and Loader versions.
 
     ./gradlew build        # also runs coreTest
