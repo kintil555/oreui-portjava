@@ -24,6 +24,7 @@ visual style natively:
 
 - Survival inventory redrawn in the Ore UI style (panel, inset slots, portrait well).
 - Facet-driven stats card (health, food, armor, level, bars) laid out by the port's layout engine.
+- Icons from the [Ore UI Icon Pack](https://github.com/ninsent/Ore-UI-theme-pack) (MIT): a health status icon that switches with a facet, and a settings button that opens Options. Icons are 16x16 PNGs in `assets/oreui_port/textures/gui/icons/`; add more by dropping a file there and using `Node.icon("name")`.
 - Vanilla logic is untouched: the screen subclasses `InventoryScreen`, so slots, recipe book,
   shift-click and effects behave exactly as in vanilla.
 

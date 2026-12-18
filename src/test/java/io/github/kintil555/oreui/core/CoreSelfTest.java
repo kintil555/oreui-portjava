@@ -21,6 +21,7 @@ public final class CoreSelfTest {
 		@Override public void text(String text, int x, int y, int argb, boolean shadow) { calls.add("text " + text + "@" + x + "," + y); }
 		@Override public int textWidth(String text) { return text.length() * 6; }
 		@Override public int lineHeight() { return 9; }
+		@Override public void icon(String name, int x, int y) { calls.add("icon " + name + "@" + x + "," + y); }
 	}
 
 	public static void main(String[] args) {
@@ -30,6 +31,7 @@ public final class CoreSelfTest {
 		lazySubscription();
 		layoutAndPaint();
 		reactiveText();
+		iconsAndClicks();
 		System.out.println("CoreSelfTest OK (" + checks + " checks)");
 	}
 
@@ -119,6 +121,33 @@ public final class CoreSelfTest {
 			check(bar.width() == 92 && bar.height() == 6, "bar stretches, default height 6");
 			check(tree.height() == 4 + 9 + 2 + 9 + 2 + 6 + 4, "auto height: " + tree.height());
 			check(canvas.calls.contains("fill 14,51,60,57") || canvas.calls.stream().anyMatch(c -> c.startsWith("fill 14,")), "bar fill 50% painted");
+		}
+	}
+
+	static void iconsAndClicks() {
+		WritableFacet<String> name = Facets.create("status-good");
+		int[] clicks = {0};
+		Node button = Node.button(Node.icon("settings"), 0xFF404040, () -> clicks[0]++);
+		Node tree = Node.box().style(st -> st.row().gap(4).padding(2)).add(Node.icon(name), Node.spacer(), button);
+		tree.style(st -> st.width(60));
+		FakeCanvas canvas = new FakeCanvas();
+		try (UiRoot ui = new UiRoot(tree)) {
+			ui.paint(canvas, 10, 10);
+			check(canvas.calls.contains("icon status-good@12,12"), "icon painted at padded origin: " + canvas.calls);
+			check(button.width() == 20 && button.x() + button.width() == 10 + 60 - 2, "button is 16 + 2*2 padding, pushed right");
+			Node inner = button.children().get(0);
+			check(inner.x() == button.x() + 2 && inner.y() == button.y() + 2, "button content padded");
+			check(!ui.click(12, 12), "non-clickable icon is not hit");
+			check(ui.click(button.x() + 3, button.y() + 3) && clicks[0] == 1, "click on button content runs action");
+			check(!ui.click(0, 0) && clicks[0] == 1, "click outside does nothing");
+			name.set("status-bad");
+			canvas.calls.clear();
+			ui.paint(canvas, 10, 10);
+			check(canvas.calls.contains("icon status-bad@12,12"), "icon name reacts to facet");
+			ui.setPointer(button.x() + 1, button.y() + 1);
+			canvas.calls.clear();
+			ui.paint(canvas, 10, 10);
+			check(canvas.calls.size() > 0, "hover paints");
 		}
 	}
 

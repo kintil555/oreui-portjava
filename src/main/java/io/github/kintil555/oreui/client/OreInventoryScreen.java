@@ -8,6 +8,8 @@ import io.github.kintil555.oreui.core.UiRoot;
 import io.github.kintil555.oreui.core.WritableFacet;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +33,7 @@ public class OreInventoryScreen extends InventoryScreen {
 	private final WritableFacet<Integer> level = Facets.create(0);
 	private final WritableFacet<Integer> xpPercent = Facets.create(0);
 	private final UiRoot statsCard;
+	private boolean cardVisible;
 
 	public OreInventoryScreen(Player player) {
 		super(player);
@@ -53,6 +56,10 @@ public class OreInventoryScreen extends InventoryScreen {
 			.background(OreTheme.PANEL)
 			.border(OreTheme.BORDER)
 			.add(
+				Node.box().style(s -> s.row()).add(
+					Node.icon(healthPercent.map(p -> p >= 50 ? "status-good" : "status-bad")),
+					Node.spacer(),
+					Node.button(Node.icon("settings"), OreTheme.PANEL_HI, this::openOptions)),
 				Node.text(owner.getName().getString()).color(OreTheme.TEXT),
 				row(tr("oreui_port.stat.health"), healthText),
 				bar(healthPercent, OreTheme.RED),
@@ -61,6 +68,18 @@ public class OreInventoryScreen extends InventoryScreen {
 				row(tr("oreui_port.stat.armor"), armor.map(String::valueOf)),
 				row(tr("oreui_port.stat.level"), level.map(String::valueOf)),
 				bar(xpPercent, OreTheme.GREEN));
+	}
+
+	private void openOptions() {
+		this.minecraft.gui.setScreen(new OptionsScreen(this, this.minecraft.options));
+	}
+
+	@Override
+	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+		if (cardVisible && statsCard.click((int) event.x(), (int) event.y())) {
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
 	}
 
 	private static Node row(String label, Facet<String> value) {
@@ -111,7 +130,9 @@ public class OreInventoryScreen extends InventoryScreen {
 		super.extractBackground(graphics);
 		graphics.nextStratum();
 		paintPanel(graphics);
-		if (this.leftPos + this.imageWidth + CARD_GAP + CARD_WIDTH <= this.width) {
+		cardVisible = this.leftPos + this.imageWidth + CARD_GAP + CARD_WIDTH <= this.width;
+		if (cardVisible) {
+			statsCard.setPointer(graphics.mouseX(), graphics.mouseY());
 			statsCard.paint(new VanillaCanvas(graphics, this.font), this.leftPos + this.imageWidth + CARD_GAP, this.topPos);
 		}
 	}

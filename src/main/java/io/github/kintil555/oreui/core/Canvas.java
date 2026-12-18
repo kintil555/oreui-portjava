@@ -11,6 +11,9 @@ public interface Canvas {
 
 	int lineHeight();
 
+	/** Draws the 16x16 icon registered under {@code name} with its top-left at (x, y). */
+	void icon(String name, int x, int y);
+
 	default void outline(int x, int y, int w, int h, int argb) {
 		fill(x, y, x + w, y + 1, argb);
 		fill(x, y + h - 1, x + w, y + h, argb);

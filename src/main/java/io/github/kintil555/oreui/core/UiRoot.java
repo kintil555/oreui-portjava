@@ -12,6 +12,8 @@ public final class UiRoot implements AutoCloseable {
 	private boolean layoutDirty = true;
 	private int lastX = Integer.MIN_VALUE;
 	private int lastY = Integer.MIN_VALUE;
+	private int pointerX = Integer.MIN_VALUE;
+	private int pointerY = Integer.MIN_VALUE;
 
 	public UiRoot(Node root) {
 		this.root = root;
@@ -19,7 +21,7 @@ public final class UiRoot implements AutoCloseable {
 	}
 
 	private void mount(Node node) {
-		if (node.kind == Node.Kind.TEXT) {
+		if (node.kind == Node.Kind.TEXT || node.kind == Node.Kind.ICON) {
 			subscriptions.add(node.text.observe(value -> layoutDirty = true));
 		}
 		// Keep every property facet active so derived facets stay subscribed while the tree is alive.
@@ -38,6 +40,39 @@ public final class UiRoot implements AutoCloseable {
 
 	public Node root() {
 		return root;
+	}
+
+	/** Sets the pointer position used for hover highlighting (call before {@link #paint}). */
+	public void setPointer(int x, int y) {
+		this.pointerX = x;
+		this.pointerY = y;
+	}
+
+	/** Runs the action of the topmost clickable node under (x, y). Returns whether one was hit. */
+	public boolean click(int x, int y) {
+		Node hit = hitTest(root, x, y);
+		if (hit == null) {
+			return false;
+		}
+		hit.onClick.run();
+		return true;
+	}
+
+	private static boolean contains(Node node, int x, int y) {
+		return x >= node.x && y >= node.y && x < node.x + node.w && y < node.y + node.h;
+	}
+
+	private static Node hitTest(Node node, int x, int y) {
+		if (!contains(node, x, y)) {
+			return null;
+		}
+		for (int i = node.children.size() - 1; i >= 0; i--) {
+			Node hit = hitTest(node.children.get(i), x, y);
+			if (hit != null) {
+				return hit;
+			}
+		}
+		return node.onClick != null ? node : null;
 	}
 
 	/** Lays out (when needed) with the root's top-left at (x, y), using its preferred size, and paints. */
@@ -75,6 +110,10 @@ public final class UiRoot implements AutoCloseable {
 			case TEXT -> {
 				w = canvas.textWidth(node.text.get());
 				h = canvas.lineHeight();
+			}
+			case ICON -> {
+				w = Node.ICON_SIZE;
+				h = Node.ICON_SIZE;
 			}
 			case BAR -> {
 				w = 0;
@@ -161,6 +200,9 @@ public final class UiRoot implements AutoCloseable {
 		int y1 = y0 + node.h;
 		if (node.background != null) {
 			int bg = node.background.get();
+			if (node.onClick != null && contains(node, pointerX, pointerY)) {
+				bg = Colors.scale(bg, 1.3F);
+			}
 			canvas.fill(x0, y0, x1, y1, bg);
 			if (node.style.bevel) {
 				canvas.fill(x0, y0, x1, y0 + 1, Colors.scale(bg, 1.45F));
@@ -174,6 +216,7 @@ public final class UiRoot implements AutoCloseable {
 		}
 		switch (node.kind) {
 			case TEXT -> canvas.text(node.text.get(), x0, y0 + (node.h - canvas.lineHeight()) / 2, node.color.get(), false);
+			case ICON -> canvas.icon(node.text.get(), x0, y0);
 			case BAR -> {
 				int inset = node.border != null ? 1 : 0;
 				int pct = Math.max(0, Math.min(100, node.percent.get()));

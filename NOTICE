@@ -1,3 +1,8 @@
 The Facet model in io.github.kintil555.oreui.core is a Java port of the concepts in
 @react-facet/core from https://github.com/Mojang/ore-ui
 Copyright (c) Microsoft Corporation, MIT License.
+
+The icons in src/main/resources/assets/oreui_port/textures/gui/icons (settings, status-good,
+status-bad) come from "Ore UI - Icon Pack" in https://github.com/ninsent/Ore-UI-theme-pack
+Copyright (c) 2026 LOLCATpl, Nursultan Akim, Microsoft Corporation. MIT License, see
+third_party/ore-ui-theme-pack/LICENSE.

@@ -8,7 +8,7 @@ import java.util.List;
  * properties are facets, so the tree reacts to game state without a browser engine.
  */
 public final class Node {
-	public enum Kind { BOX, TEXT, BAR }
+	public enum Kind { BOX, TEXT, BAR, ICON }
 
 	final Kind kind;
 	final Style style = new Style();
@@ -18,6 +18,11 @@ public final class Node {
 	Facet<Integer> background;
 	Facet<Integer> border;
 	Facet<Integer> percent = Facets.constant(0);
+
+	/** Edge length of every icon, in GUI pixels. */
+	public static final int ICON_SIZE = 16;
+
+	Runnable onClick;
 
 	// Computed by UiRoot.
 	int x, y, w, h;
@@ -46,6 +51,27 @@ public final class Node {
 		Node node = new Node(Kind.BAR);
 		node.percent = percent;
 		node.color = Facets.constant(fillArgb);
+		return node;
+	}
+
+	/** A fixed 16x16 icon; the facet holds the icon name, so it can change with game state. */
+	public static Node icon(Facet<String> name) {
+		Node node = new Node(Kind.ICON);
+		node.text = name;
+		node.style.size(ICON_SIZE, ICON_SIZE);
+		return node;
+	}
+
+	public static Node icon(String name) {
+		return icon(Facets.constant(name));
+	}
+
+	/** A padded, beveled box that runs {@code action} when clicked and lightens on hover. */
+	public static Node button(Node content, int backgroundArgb, Runnable action) {
+		Node node = box().add(content);
+		node.style.padding(2).bevel(true).align(Style.Align.CENTER);
+		node.background = Facets.constant(backgroundArgb);
+		node.onClick = action;
 		return node;
 	}
 

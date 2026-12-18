@@ -1,11 +1,18 @@
 package io.github.kintil555.oreui.client;
 
 import io.github.kintil555.oreui.core.Canvas;
+import io.github.kintil555.oreui.core.Node;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.resources.Identifier;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Adapts the vanilla GUI renderer to the engine-independent {@link Canvas}. */
 public final class VanillaCanvas implements Canvas {
+	private static final Map<String, Identifier> ICONS = new HashMap<>();
+
 	private final GuiGraphicsExtractor graphics;
 	private final Font font;
 
@@ -32,5 +39,13 @@ public final class VanillaCanvas implements Canvas {
 	@Override
 	public int lineHeight() {
 		return font.lineHeight;
+	}
+
+	@Override
+	public void icon(String name, int x, int y) {
+		Identifier texture = ICONS.computeIfAbsent(name,
+			key -> Identifier.fromNamespaceAndPath("oreui_port", "textures/gui/icons/" + key + ".png"));
+		int size = Node.ICON_SIZE;
+		graphics.blit(GuiPipeline.TEXTURED, texture, x, y, 0.0F, 0.0F, size, size, size, size);
 	}
 }
